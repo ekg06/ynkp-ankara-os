@@ -54,7 +54,7 @@ class Tests(unittest.TestCase):
                'tactics':['Taktik 1','Taktik 2'],'outreach':[{'institution':'Örnek','channel':'Kurumsal form','source_url':'https://example.com/official','subject':'Ortak pilot','body':'Merhabalar, birlikte bir ortak kültür etkinliği düzenlemeyi ve bu hafta kısa bir tanışma görüşmesi yapmayı öneriyoruz.'}],
                'chair_actions':['İncele'],'tradeoffs':['CFO itirazı kabul'],'kpis':['2 görüşme hedefi'],'opportunities':[{'name':name,'source_url':url,'join_url':'','category':'Topluluk','date':'2026-12-03','why':'Pilot','next_step':'İncele','priority':'Yüksek'} for name,url in [('Örnek A','https://example.com/official'),('Örnek B','https://example.com/other')]],'social_pulse':[]}
         env={'LIVE_ENABLED':'true','OPENAI_API_KEY':'test','SUPABASE_URL':'https://example.com','SUPABASE_SECRET_KEY':'test'}
-        for verdicts,count,state in [([True],14,'completed'),([False,True],17,'completed'),([False,False],17,'needs_review')]:
+        for verdicts,count,state in [([True],13,'completed'),([False,True],16,'completed'),([False,False],16,'needs_review')]:
             with self.subTest(verdicts=verdicts):
                 db=Mock()
                 db.call.side_effect=lambda path,*a,**k: [] if '?' in path and not a else None
@@ -70,9 +70,9 @@ class Tests(unittest.TestCase):
                         with self.assertRaisesRegex(RuntimeError,'CEO son kalite'): main.live('2026-12-03')
                 calls=ask.call_args_list
                 self.assertEqual(len(calls),count)
-                self.assertEqual([c.args[2] for c in calls if c.kwargs.get('search')],['CIO','CBO']+(['CIO'] if count==17 else []))
+                self.assertEqual([c.args[2] for c in calls if c.kwargs.get('search')],['CIO','CBO']+(['CIO'] if count==16 else []))
                 self.assertEqual(sum(bool(c.kwargs.get('review')) for c in calls),len(verdicts))
-                self.assertIn('[T2]',calls[12].args[4])
+                self.assertIn('[T2]',calls[11].args[4])
                 args=notify.call_args.args
                 self.assertEqual(args[3],state)
                 self.assertEqual(len(args[2]),count)
@@ -205,6 +205,15 @@ class Tests(unittest.TestCase):
                 main.ask(db,'2026-12-02','CGO','i','c')
         self.assertEqual(req.call_count,1)
         self.assertEqual(db.settle.call_count,1)
+
+    def test_research_packet_preserves_late_candidates_and_review_evidence(self):
+        msgs=[{'agent':'CIO · Araştırma','body':'A'*2200+'\nSON_ADAY: resmi iletişim sayfası ve somut faaliyet kanıtı','sources':[{'url':'https://example.com/official','title':'Kurum'}]},
+              {'agent':'CBO · İş Birlikleri','body':'B'*2100+'\nİKİNCİ_KANIT: kayıt kanalı','sources':[{'url':'https://example.com/contact','title':'İletişim'}]}]
+        for context in (main.meeting_context('Hedef',msgs),main.gate_context({'summary':'Taslak'},msgs,'Hedef')):
+            self.assertIn('SON_ADAY',context)
+            self.assertIn('İKİNCİ_KANIT',context)
+            self.assertIn('https://example.com/official',context)
+            self.assertLessEqual(len(context),22000)
 
 if __name__=='__main__': unittest.main()
 
