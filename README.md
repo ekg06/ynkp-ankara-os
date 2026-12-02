@@ -1,3 +1,9 @@
+# V1.3 — İcra kurulu
+
+10 uzman rol; T1: 9 uzman öneri ve eleştiri, T2: CGO/CBO/COO karşılıklı itiraz ve revizyon, T3: CEO nihai tercih ve teslimat. Toplam en fazla 13 model çağrısı, iki web araması (CIO ve CBO, her biri en fazla bir araç çağrısı). Tüm konuşmalar Supabase'e kaydedilir. Telegram'da strateji, taktikler, KPI, başkanın aksiyonları, kurum özelinde e-posta/DM taslakları ve kaynaklı araştırma ayrı bölümlerde iletilir; artifact içinde icra_dosyasi.txt, dashboard.html ve report.json bulunur. Taslaklar gönderilmez, görevler dış dünyada yürütülmez. Kaynaksız kanal ve bağlantılar teyit gerektirir. Eksik CEO raporu needs_review olarak işaretlenir. Bütçe sınırında süreç durur; kısmi rapor gönderilmeye çalışılır. Mevcut 0.40 USD/gün ve 12 USD/ay tahmini kullanım limitleri ve günlük tek toplantı kuralı korunur. Yeni yerel/mocked testler gerçek model kalitesini kanıtlamaz. Aşağıdaki eski kurulum rehberi halen geçerli olmakla birlikte çağrı sayısı ve rapor formatı için bu V1.3 notu geçerlidir.
+
+---
+
 # YNKP Ankara OS · V1.0
 
 10 yapay zekâ rolü, sırayla birbirinin görüşünü okuyarak günlük yönetim toplantısı yapar. CIO internet araması yapar; denetim ajanı itiraz eder; CEO yapılandırılmış karar ve görev önerileri üretir. Supabase toplantı tutanağını, görevleri ve kullanım defterini saklar. Telegram isteğe bağlı olarak brifing gönderir. Bu sürüm harici kişilere mesaj göndermez veya para harcamaz.
