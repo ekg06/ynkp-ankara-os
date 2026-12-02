@@ -1,3 +1,11 @@
+# V1.5 — CEO son kalite kapısı
+
+CEO taslağı tamamlandıktan ve kaynak URL'leri kontrol edildikten sonra ayrı bir model çağrısı ile son teslimat değerlendirmesi yapılır. Kanıt, uygulanabilirlik, etki, özgünlük ve teslimat hazırlığı 0–100 puanlanır. Geçiş için CEO'nun açık onayı, ortalama en az 85, her kriter en az 75 ve kodun somut teslimat kontrolleri gerekir. En az iki farklı isimli kaynaklı fırsat, üç tarihli görev, üç karar, iki taktik, en az bir kaynaklı iş birliği metni, KPI ve stratejik tercih gerekçeleri beklenir. Puanlar modelin iç değerlendirmesidir, bağımsız doğrulama değildir.
+
+Ret durumunda bir hedefli ek web araştırması, bir CEO revizyonu ve yeniden son kalite kontrolü yapılır; toplam en fazla 17 model çağrısı ve üç arama. İlk seferde onaylanırsa 14 çağrı, iki arama. Her çağrı mevcut 0.40 USD/gün ve 12 USD/ay bütçe kontrolünden geçer. Bütçe yetmezse revizyon tamamlanmayabilir. İkinci ret veya servis/bütçe hatasında onaylanmamış öneriler, e-posta taslakları ve rapor eki Telegram'a gönderilmez; yalnızca kısa durum bildirimi gelir. Taslak, tutanak ve değerlendirmeler özel Supabase/Actions kayıtlarında saklanır. Onaylanmamış görevler görev havuzuna eklenmez. CEO onayı harici iletişim veya harcama izni değildir. Günlük tek toplantı ve bütçe kontrolü korunur. Yeni mocked testler demo çalışmasında koşar; canlı performans henüz doğrulanmamıştır.
+
+---
+
 # V1.4 — Ankara Executive Intelligence
 
 Her gün iki ayrı web araştırması: CIO (X, Threads, Reddit, LinkedIn, yerel haber ve etkinlik takvimleri), CBO (Instagram, açık WhatsApp/Telegram davetleri, Facebook, Meetup, üniversite kulüpleri, organizatörler ve bilet platformları). Günlük odak haftalık rotasyonla değişir. Bu, kamuya açık web aramasıdır; platformların tüm akışlarına, kapalı gruplara veya ücretli sosyal dinleme API'lerine erişim anlamına gelmez. Kaynak URL'leri araç çıktısıyla eşleştirilir; bu bağımsız doğrulama değildir. Kaynak bulunmayan başlık ve açık davetler teyit gerekli olarak gösterilir. Kanal grafiği farklı kaynak URL'lerinin sayısıdır, platform trend veya etkileşim metriği değildir.
