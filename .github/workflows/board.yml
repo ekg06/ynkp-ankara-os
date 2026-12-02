@@ -1,1 +1,46 @@
 
+name: YNKP AI Yonetim Kurulu
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'demo: ücretsiz test, live: gerçek API çağrıları'
+        type: choice
+        options: [demo, live]
+        default: demo
+  schedule:
+    - cron: '17 14 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: ynkp-board
+  cancel-in-progress: false
+jobs:
+  board:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      LIVE_ENABLED: ${{ vars.LIVE_ENABLED }}
+      MODE: ${{ inputs.mode || 'live' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test
+        run: python -m unittest -v
+      - name: Board meeting
+        run: python main.py --mode "$MODE"
+      - name: Private report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ynkp-report
+          path: output/
+          if-no-files-found: ignore
+          retention-days: 14
