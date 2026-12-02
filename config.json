@@ -1,0 +1,18 @@
+{
+  "organization": "Yeni Nesil Kültür Platformu Ankara",
+  "goal": "Ankara temsilciliğinin bilinirliğini, gönüllü katılımını ve sürdürülebilir kurumsal iş birliklerini artır. 5 Aralık 2026 saat 18.30 Saraçoğlu bölgesindeki ilk buluşmayı destekle; kesin mekân ve sonuçlar teyit edilmeden olmuş gibi davranma. Sonraki dönemde etkinlik sonuçlarını başkandan iste.",
+  "monthly_usd_limit": 12,
+  "daily_usd_limit": 0.4,
+  "agents": [
+    ["CIO", "Araştırma", "Ankara'daki güncel kültür etkinlikleri, üniversite toplulukları ve kurumsal fırsatları araştır; tarihler ve kaynakları ayır."],
+    ["CGO", "Büyüme", "Araştırmayı değerlendir; organik üye kazanımı, öncelikler ve ölçülebilir büyüme deneyleri öner."],
+    ["CBO", "İş Birlikleri", "Kurumsal iş birliği adaylarını değerlendir, karşılıklı fayda ve iletişim taslağı öner."],
+    ["CPO", "Etkinlik", "Kültür, sanat ve sosyal buluşma konseptleri ile etkinlik akışı öner."],
+    ["CMO", "Pazarlama", "Önceki ajanların fikirlerini değerlendir; içerik ve tanıtım önerileri oluştur."],
+    ["CCO", "Topluluk", "Üye deneyimi, kapsayıcılık, bağlılık ve geri bildirim planı oluştur."],
+    ["CFO", "Finans", "Önerilerin giderlerini ve bütçe riskini değerlendir; bilinmeyen fiyatları tahmin olarak işaretle."],
+    ["COO", "Operasyon", "Önceki görüşlerden gerçekçi iş planı, öncelik ve sorumlu önerileri oluştur."],
+    ["CAO", "Denetim", "Önceki ajanların iddialarını, kaynaklarını, çelişkilerini ve risklerini eleştir. Doğrulanmamış bulguları belirt."],
+    ["CEO", "Genel Koordinatör", "Tüm görüşleri değerlendir, itirazları yanıtla, en fazla beş öncelikli karar ve görev belirle. Dış eylem veya harcama için başkan onayı şarttır."]
+  ]
+}

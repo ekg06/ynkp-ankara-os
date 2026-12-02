@@ -1,0 +1,51 @@
+# YNKP Ankara OS · V1.0
+
+10 yapay zekâ rolü, sırayla birbirinin görüşünü okuyarak günlük yönetim toplantısı yapar. CIO internet araması yapar; denetim ajanı itiraz eder; CEO yapılandırılmış karar ve görev önerileri üretir. Supabase toplantı tutanağını, görevleri ve kullanım defterini saklar. Telegram isteğe bağlı olarak brifing gönderir. Bu sürüm harici kişilere mesaj göndermez veya para harcamaz.
+
+## 1. GitHub — ücretsiz demo
+1. https://github.com/new adresinde `ynkp-ankara-os` isimli **Private** repository aç. README eklemek zorunlu değil.
+2. ZIP'i aç. İçindeki dosya ve klasörleri repository köküne yükle. `.github/workflows/board.yml` görünmeyen klasör olabilir; GitHub web arayüzünde Add file > Create new file ile tam yolu yazarak dosyayı elle oluşturabilirsin. Mac'te Finder'da Cmd+Shift+. gizli dosyaları gösterir. `.gitignore` da kökte olmalı. ZIP dosyasının kendisini yükleme.
+3. Actions > YNKP AI Yonetim Kurulu > Run workflow > `demo` > Run workflow. Gerekirse Actions'ı etkinleştir. Son çalışmanın Artifacts alanından `ynkp-report` indir, `dashboard.html` aç. Demo gerçek AI veya arama kullanmaz ve anahtar istemez.
+
+## 2. Supabase — kalıcı hafıza
+1. https://supabase.com/dashboard adresinden önceki uygulamalardan ayrı bir proje aç: `ynkp-ankara`. Free plan uygunsa seç; ücretli plana geçme. Mevcut boş ücretsiz proje kotanı kontrol et.
+2. SQL Editor > New query. `supabase/schema.sql` dosyasının tamamını yapıştırıp Run'a bas. Bu script yalnızca `ynkp_` tablolarını oluşturur. RLS etkin, istemci erişimi kapalı; yalnızca sunucu secret key erişebilir.
+3. Project URL ve Settings > API Keys içindeki `sb_secret_...` secret key'i al. Eski projelerde service_role key de desteklenir. Secret key'i hiçbir zaman tarayıcı koduna veya sohbete koyma.
+
+## 3. OpenAI API — ayrı bütçe
+1. https://platform.openai.com/ adresinde ayrı bir API project oluştur ve proje API key üret. Model `gpt-6.1-terra` erişimin olduğundan emin ol.
+2. API Billing'de ödeme yöntemini ekle; varsa düşük başlangıç kredisi (ör. 5 USD) al, otomatik yüklemeyi kapat. Kredi biterse sistem çalışmayı durdurabilir. Proje bütçe uyarısını 12 USD ayarla; bunun tek başına sert bir limit olmadığını unutma.
+3. GitHub repository > Settings > Secrets and variables > Actions > Secrets > New repository secret. Aşağıdaki isimleri birebir kullan:
+
+| Secret | Değer |
+|---|---|
+| `OPENAI_API_KEY` | OpenAI proje anahtarı |
+| `SUPABASE_URL` | Supabase proje URL'si (https://...supabase.co) |
+| `SUPABASE_SECRET_KEY` | Supabase secret key |
+| `TELEGRAM_BOT_TOKEN` | İsteğe bağlı, BotFather'dan |
+| `TELEGRAM_CHAT_ID` | İsteğe bağlı, kendi özel sohbet ID'n |
+
+Anahtarları kod dosyalarına yazma, paylaşma veya ekran görüntüsüyle gönderme.
+
+## 4. İsteğe bağlı Telegram
+https://t.me/BotFather üzerinden `/newbot` ile bot oluştur. Botun özel sohbetini açıp `/start` gönder. Kendi bilgisayarında Telegram Bot API `getUpdates` çağrısı ile `message.chat.id` değerini bul (token'ı üçüncü taraf sitelere gönderme). Örnek terminal komutu: `read -rs TOKEN; echo; curl -s "https://api.telegram.org/bot${TOKEN}/getUpdates"; unset TOKEN` (token terminalde görünmeden girilir). Bu iki secret olmadan rapor yalnızca GitHub artifact ve Supabase'de olur. Telegram yalnızca başkana brifing gönderir; onay düğmesi bu sürümde yoktur.
+
+## 5. Gerçek çalışma
+1. GitHub Settings > Secrets and variables > Actions > Variables > New repository variable: `LIVE_ENABLED` = `true`. Varsayılan kapalıdır. Bunu sadece tüm secret'lar ve SQL hazır olduğunda yap.
+2. Actions > Run workflow > `live`. İlk gerçek toplantının tutanağını ve Supabase tablolarını kontrol et. API model veya araç erişimi sorununda Actions log'undaki HTTP kodunu paylaş, secret'ları paylaşma.
+3. Başarılı olunca her gün Türkiye saatiyle 17:17 civarı otomatik çalışır (GitHub yoğunluğunda gecikme olabilir). `LIVE_ENABLED=false` yaparak ücretli çalışmaları durdur. Çalışmakta olan işi gerekirse Actions'tan iptal et.
+
+## Bütçe ve güvenlik
+- API için 12 USD/ay, 0.40 USD/gün muhafazakâr uygulama limiti. 1.000 TL toplam hedefi içinde kur/vergi ve diğer giderler için pay bırakır. 12 USD'nin TL karşılığını ve vergi durumunu düzenli kontrol et. config.json'dan limitleri azaltabilirsin; kodda üst sınırlar sabittir.
+- Her çağrıdan önce veritabanında atomik rezervasyon: araştırma 0.12 USD, diğer çağrılar 0.03 USD. Başarılı çağrıda bildirilen token ve arama sayısıyla tutar güncellenir. Fiyat varsayımı 1M giriş 1 USD, çıkış 5 USD, arama 0.01 USD. Fiyat değişirse kodu güncelle. Belirsiz/başarısız çağrıda rezervasyon tutulur. Sağlayıcı faturası esastır; tek çağrının tahmini aşması, vergi/kur, fiyat değişikliği, başka API kullanımı veya dış altyapı maliyeti nedeniyle mutlak 1.000 TL garantisi yoktur. Tek çağrı rezervasyonunu aşarsa yeni çağrılar durur. Ücretli retry yoktur.
+- Günde bir toplantı (10 çağrı, bir web araması için araç çağrısı limiti), en fazla 5 görev. Aynı gün ikinci çalıştırma ücretli çağrı yapmaz. Başarısız toplantıda da günlük kayıt korunur; aynı gün tekrar açmak için geliştirici incelemesi gerekir, sırf tekrar çalıştırmak için kayıt silme.
+- Başkandan gelen yeni hedefi `config.json` içindeki `goal` alanında değiştir. Supabase Table Editor > `ynkp_notes` içine başkan notu ekleyebilirsin (kişisel veya gizli veri koyma). Ajanlar son üç tamamlanmış toplantı brifingi ve son beş notu okur. Tüm geçmiş mesajlar saklanır, fakat tamamı modele gönderilmez.
+- `ynkp_tasks` görev önerileri ve `status` alanı; tüm görevler başkan onayı gerektirir. Ajanlar görevleri otomatik yerine getirmez; sonraki sürüm görev yürütme ve onay ekranıdır. Dış iletişim, etkinlik rezervasyonu ve para harcama kodda yoktur.
+- GitHub artifact özel repo erişimine tabidir, 14 gün saklanır. Supabase ve GitHub ücretsiz plan limitleri ayrıca kontrol edilmelidir. Canlı, web üzerinde girişli yönetim paneli bu pakette yoktur.
+
+## Yerel test
+Python 3.11+ (ek bağımlılık yok): `python -m unittest -v` ve `python main.py --mode demo`. `output/dashboard.html` aç.
+
+Yerel testler gerçek servis bağlantısı kullanmaz. Gerçek API ve Supabase şeması kullanıcı hesabında ilk canlı koşuda doğrulanmalıdır.
+
+Resmi belgeler: https://developers.openai.com/api/docs/models/gpt-6.1-terra ; https://developers.openai.com/api/docs/pricing ; https://developers.openai.com/api/docs/guides/tools-web-search ; https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets ; https://supabase.com/docs/guides/getting-started/api-keys
