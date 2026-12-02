@@ -1,4 +1,4 @@
-"""YNKP Ankara OS – V1.6. Python standard library only."""
+"""YNKP Ankara OS – V1.6.1. Python standard library only."""
 import argparse
 import datetime as dt
 import html
@@ -101,29 +101,45 @@ REVIEW_SCHEMA={'type':'object','additionalProperties':False,
  'reason':{'type':'string'},'corrections':{'type':'array','items':{'type':'string'}},'research_focus':{'type':'string'}}}
 
 def ask(db, day, code, instructions, context, search=False, ceo=False, review=False):
-    # Conservative pre-reservation, no automatic retry. Actual usage is reconciled on success.
-    reserve = .12 if search else (.05 if ceo else .03)
-    uid = db.reserve(day,code,reserve)
-    payload = {'model':MODEL,'instructions':instructions,'input':context[:22000], 'max_output_tokens':1200 if review else (4000 if ceo else (2200 if search else 1400)),
-               'store':False,'reasoning':{'effort':'low'}}
-    if search:
-        payload.update(tools=[{'type':'web_search','search_context_size':'low'}],tool_choice='required',max_tool_calls=1,
-                       include=['web_search_call.action.sources'])
-    if ceo:
-        payload['text']={'format':{'type':'json_schema','name':'board_brief','strict':True,'schema':TASK_SCHEMA}}
-    if review:
-        payload['text']={'format':{'type':'json_schema','name':'ceo_quality_review','strict':True,'schema':REVIEW_SCHEMA}}
-    r = request('https://api.openai.com/v1/responses','POST',payload,{'Authorization':'Bearer '+os.environ['OPENAI_API_KEY']})
-    text,sources,searches=response_parts(r)
-    usage=r.get('usage') or {}
-    if 'input_tokens' in usage and 'output_tokens' in usage:
+    # One retry only for an explicit token-limit response; each call is budgeted separately.
+    initial=2200 if review else (6000 if ceo else (3500 if search else 2600))
+    for attempt in range(2):
+        limit=initial if attempt==0 else min(8500,initial+2000)
+        reserve=.12 if search else (.065 if ceo else (.045 if attempt else .035))
+        uid=db.reserve(day,code,reserve)
+        payload={'model':MODEL,'instructions':instructions,'input':context[:22000],
+                 'max_output_tokens':limit,'store':False,'reasoning':{'effort':'low'}}
+        if not ceo and not review:
+            payload['instructions']+='\nÇıktıyı en fazla 6 odaklı madde, yaklaşık 350-450 Türkçe kelime ile sınırla. Gereksiz tekrar yapma; kaynak ve icra adımlarını koru.'
+        if attempt:
+            payload['instructions']+='\nÖnceki çağrı token sınırına ulaştı. Kısa ve doğrudan tamamlanabilir cevap ver; zorunlu alanları ve kanıtları atlama.'
+        if search:
+            payload.update(tools=[{'type':'web_search','search_context_size':'low'}],tool_choice='required',max_tool_calls=1,
+                           include=['web_search_call.action.sources'])
+        if ceo:
+            payload['text']={'format':{'type':'json_schema','name':'board_brief','strict':True,'schema':TASK_SCHEMA}}
+        if review:
+            payload['text']={'format':{'type':'json_schema','name':'ceo_quality_review','strict':True,'schema':REVIEW_SCHEMA}}
+        print(f'{code}: API çağrısı {attempt+1}; çıktı sınırı {limit}; araştırma={search}; son kontrol={review}',flush=True)
+        r=request('https://api.openai.com/v1/responses','POST',payload,{'Authorization':'Bearer '+os.environ['OPENAI_API_KEY']})
+        text,sources,searches=response_parts(r)
+        usage=r.get('usage') or {}
+        if 'input_tokens' not in usage or 'output_tokens' not in usage:
+            raise BudgetStop('Token bilgisi eksik; rezervasyon korunuyor ve yeni ücretli işlem durduruldu.')
         cost=(usage['input_tokens']*INPUT_RATE+usage['output_tokens']*OUTPUT_RATE)/1e6+searches*SEARCH_RATE
         db.settle(uid,cost)
         if cost>reserve: raise BudgetStop('Tek çağrı rezervasyonu aştı; yeni ücretli işlem durduruldu.')
-    else:
-        raise BudgetStop('Token bilgisi eksik; rezervasyon korunuyor ve yeni ücretli işlem durduruldu.')
-    if r.get('status') != 'completed' or not text: raise RuntimeError('Model yanıtı eksik veya tamamlanmadı.')
-    return text,sources
+        raw_status=r.get('status')
+        raw_reason=(r.get('incomplete_details') or {}).get('reason')
+        status=raw_status if raw_status in ('completed','incomplete','failed','cancelled','queued','in_progress') else 'unknown'
+        reason=raw_reason if raw_reason in ('max_output_tokens','content_filter') else 'unknown'
+        print(f'{code}: durum={status}; neden={reason}; giriş={usage["input_tokens"]}; çıkış={usage["output_tokens"]}; tahmini maliyet={cost:.5f} USD',flush=True)
+        if status=='completed' and text:
+            return text,sources
+        if status=='incomplete' and reason=='max_output_tokens' and attempt==0:
+            print(f'{code}: token sınırı; bütçe uygunsa tek ek deneme.',flush=True)
+            continue
+        raise RuntimeError(f'{code}: Model yanıtı tamamlanmadı (durum={status}, neden={reason}, görünür çıktı={bool(text)}).')
 
 def clean_brief(raw):
     b=json.loads(raw)
