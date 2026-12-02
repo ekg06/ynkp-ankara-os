@@ -161,6 +161,7 @@ def quality_issues(brief):
 def executive_sections(brief):
     sections=[]
     gate=brief.get('quality_review',{})
+    if brief.get('preview'): sections.append('CANLI ÖNİZLEME — Gerçek API araştırması; normal toplantı kaydı ve görev havuzu değişmedi. Bu rapor için feedback kaydı kullanılamaz.')
     if brief.get('learning'):
         l=brief['learning']; sections.append('ÖĞRENME DURUMU\n'+str(l['preference_labels'])+' tercih etiketi · '+str(l['outcome_labels'])+' saha sonucu etiketi\n'+l['note'])
     if gate:
@@ -188,7 +189,7 @@ def notify(day,brief,msgs=(),status='completed'):
         send_html('🟠 <b>YNKP | RAPOR ONAYLANMADI</b>\n'+esc(day)+'\n\n'+esc(reason[:650])+'\n\nTaslaklar ve tutanak özel sistemde saklandı. Yetersiz öneriler karar olarak gönderilmedi.')
         return
     state={'completed':'Tamamlandı','needs_review':'İnceleme gerekli','failed':'Kısmi / hata','budget_stop':'Bütçe nedeniyle kısmi'}.get(status,status)
-    summary='📍 <b>YNKP ANKARA | CEO ONAYLI İCRA BRİFİNGİ</b>\n'+esc(day+' · '+state+' · İç kalite '+str(gate.get('average','-'))+'/100')+'\n\n'+esc(brief.get('summary','Toplantı tamamlanmadı.')[:600])
+    summary='📍 <b>YNKP ANKARA | CEO ONAYLI '+('CANLI ÖNİZLEME' if brief.get('preview') else 'İCRA BRİFİNGİ')+'</b>\n'+esc(day+' · '+state+' · İç kalite '+str(gate.get('average','-'))+'/100')+'\n\n'+esc(brief.get('summary','Toplantı tamamlanmadı.')[:600])
     for label,key in [('🎯 BUGÜNÜN KARARLARI','decisions'),('⚡ SENİN İLK ADIMLARIN','chair_actions')]:
         vals=brief.get(key,[])[:3]
         if vals: summary+='\n\n<b>'+label+'</b>\n'+'\n'.join('• '+esc(v[:220]) for v in vals)
@@ -204,7 +205,7 @@ def notify(day,brief,msgs=(),status='completed'):
     summary+='\n\nAyrıntılı görsel rapor, iş birliği taslakları ve bağlantılar ekte. Gönderilmemiş taslaklar; dış eylem onaya bağlı.'
     send_html(summary)
     coded=[x for x in brief.get('opportunities',[]) if x.get('source_url') and x.get('feedback_id')]
-    if coded:
+    if coded and not brief.get('preview'):
         send_html('<b>🧠 Fırsat geri bildirimi</b>\n'+esc(day)+'\n'+'\n'.join('• '+esc(x['name'][:120])+' — <code>'+esc(x['feedback_id'])+'</code>' for x in coded[:6])+'\n\nGitHub Actions → YNKP AI Yonetim Kurulu → Run workflow → feedback. Rapor tarihi ve fırsat koduyla tercih veya gerçekleşen sonucu kaydet.')
     # Send copyable work products separately, without flooding the chairman with the full transcript.
     for p in brief.get('outreach',[])[:2]:
@@ -302,15 +303,23 @@ def review_board(db,day,brief,msgs,context,record):
     record('CEO · Son kalite kontrolü',json.dumps(result,ensure_ascii=False),sources)
     return result
 
-def live(day):
+def live(day,preview=False):
     if os.getenv('LIVE_ENABLED','').lower()!='true':
         print('LIVE_ENABLED=true değil; ücretli çağrı yapılmadı.'); return
     for k in ('OPENAI_API_KEY','SUPABASE_URL','SUPABASE_SECRET_KEY'):
         if not os.getenv(k): raise RuntimeError(k+' eksik')
     db=DB(); mid=str(uuid.uuid4()); msgs=[]; brief={}; status='failed'
-    if db.call('ynkp_meetings?select=id,status&day=eq.'+day):
-        print('Bugün için toplantı kaydı zaten var. Tekrar ücretli çağrı yapılmadı.'); return
-    db.call('ynkp_meetings','POST',{'id':mid,'day':day})
+    existing=db.call('ynkp_meetings?select=id,status&day=eq.'+day) or []
+    if preview:
+        # Same concurrency group as live; retain a durable attempt marker, even on failure.
+        marker='YNKP_PREVIEW_ATTEMPT_V1:'+day
+        if db.call('ynkp_notes?select=id&body=eq.'+urllib.parse.quote(marker,safe='')+'&limit=1'):
+            print('Bugünkü canlı önizleme hakkı kullanılmış. Ücretli çağrı yapılmadı.'); return
+        db.call('ynkp_notes','POST',{'body':marker})
+    else:
+        if existing:
+            print('Bugün için toplantı kaydı zaten var. Tekrar ücretli çağrı yapılmadı.'); return
+        db.call('ynkp_meetings','POST',{'id':mid,'day':day})
     try:
         history=db.call('ynkp_meetings?select=day,brief&status=eq.completed&order=day.desc&limit=60') or []
         feedback,notes=ml.load(db)
@@ -325,7 +334,7 @@ def live(day):
             text,sources=ask(db,day,code,base+'\nRolün: '+name+'. '+role+'\nAşama: '+phase+'. '+extra,prompt,search=search,ceo=ceo)
             m={'agent':code+' · '+name+(' [T2]' if phase=='T2' else ''),'body':text,'sources':sources}
             msgs.append(m)
-            db.call('ynkp_messages','POST',{'meeting_id':mid,**m})
+            if not preview: db.call('ynkp_messages','POST',{'meeting_id':mid,**m})
             return text
         # T1: all specialists propose, with CFO/COO/CAO reviewing earlier proposals.
         for code,name,role in CONFIG['agents']:
@@ -340,7 +349,7 @@ def live(day):
         def record(agent,body,sources):
             m={'agent':agent,'body':body,'sources':sources}
             msgs.append(m)
-            db.call('ynkp_messages','POST',{'meeting_id':mid,**m})
+            if not preview: db.call('ynkp_messages','POST',{'meeting_id':mid,**m})
         # A separate CEO call assesses the finished, source-checked deliverable.
         gate=review_board(db,day,brief,msgs,context,record)
         gate['attempt']=1
@@ -361,14 +370,16 @@ def live(day):
             gate['attempt']=2
             brief['quality_review']=gate
         status='completed' if gate['passed'] else 'needs_review'
-        if status=='completed' and brief['tasks']:
+        if preview: brief['preview']=True
+        if not preview and status=='completed' and brief['tasks']:
             db.call('ynkp_tasks','POST',[{'meeting_id':mid,**t} for t in brief['tasks']])
-        db.call('ynkp_meetings?id=eq.'+mid,'PATCH',{'status':status,'brief':brief})
+        if not preview: db.call('ynkp_meetings?id=eq.'+mid,'PATCH',{'status':status,'brief':brief})
     except Exception as e:
         status='budget_stop' if isinstance(e,BudgetStop) else 'failed'
-        db.call('ynkp_meetings?id=eq.'+mid,'PATCH',{'status':status,'error':str(e)[:300],'brief':brief})
+        if not preview: db.call('ynkp_meetings?id=eq.'+mid,'PATCH',{'status':status,'error':str(e)[:300],'brief':brief})
         raise
     finally:
+        if preview: brief['preview']=True
         render(day,msgs,brief,status,False)
         if status in ('failed','budget_stop'):
             try:
@@ -380,9 +391,11 @@ def live(day):
     if status=='needs_review': raise RuntimeError('CEO son kalite onayı vermedi; taslaklar saklandı.')
 
 if __name__=='__main__':
-    parser=argparse.ArgumentParser(); parser.add_argument('--mode',choices=['demo','live','feedback'],default='demo'); a=parser.parse_args()
+    parser=argparse.ArgumentParser(); parser.add_argument('--mode',choices=['demo','live','feedback','preview'],default='demo'); a=parser.parse_args()
     if a.mode=='feedback':
         ml.record_feedback(DB(),os.environ['FEEDBACK_DAY'],os.environ['FEEDBACK_ID'].strip(),os.getenv('FEEDBACK_DECISION','none'),os.getenv('FEEDBACK_OUTCOME','none'),os.getenv('FEEDBACK_NOTE',''))
         print('Başkan geri bildirimi kaydedildi; ücretli API çağrısı yapılmadı.')
+    elif a.mode=='preview':
+        live(dt.datetime.now(TZ).date().isoformat(),preview=True)
     else:
         (demo if a.mode=='demo' else live)(dt.datetime.now(TZ).date().isoformat())
