@@ -5,7 +5,7 @@ import main
 
 class Tests(unittest.TestCase):
     def test_demo(self):
-        with tempfile.TemporaryDirectory() as d, patch.object(main,'ROOT',Path(d)), patch.object(main,'request',side_effect=AssertionError('network forbidden')):
+        with tempfile.TemporaryDirectory() as d, patch.dict(main.os.environ,{'YNKP_TEST_MODE':'1'}), patch.object(main,'ROOT',Path(d)), patch.object(main,'request',side_effect=AssertionError('network forbidden')):
             main.demo('2026-12-02')
             r=json.loads((Path(d)/'output/report.json').read_text())
             self.assertTrue(r['demo']); self.assertEqual(len(r['messages']),10)
@@ -32,7 +32,7 @@ class Tests(unittest.TestCase):
     def test_executive_quality_and_source(self):
         b={'summary':'test','decisions':['a','b','c'],'tasks':[{'title':x,'due_date':'2026-12-03','owner':'COO','requires_approval':True} for x in ['a','b','c']],
            'tactics':['a','b'],'outreach':[{'institution':'Örnek kurum','channel':'E-posta','source_url':'https://example.com/unknown','subject':'Ortak etkinlik','body':'Merhaba, ortak pilot öneriyoruz.'}],
-           'chair_actions':['taslağı incele'],'tradeoffs':['A yerine B'],'kpis':['7 günde 2 görüşme'],'approval_requests':[]}
+           'chair_actions':['taslağı incele'],'tradeoffs':['A yerine B'],'kpis':['7 günde 2 görüşme'],'approval_requests':[],'opportunities':[{'source_url':'https://example.com/official'}]}
         self.assertEqual(main.quality_issues(b),[])
         self.assertTrue(main.quality_issues({'decisions':[],'tasks':[]}))
         main.validate_outreach(b,[{'sources':[{'url':'https://example.com/official'}]}])
@@ -54,7 +54,7 @@ class Tests(unittest.TestCase):
         brief={'summary':'İcra planı','decisions':['D1','D2','D3'],'approval_requests':['Taslağı incele'],
                'tasks':[{'owner':'COO','title':x,'due_date':'2026-12-03','requires_approval':False} for x in ['A','B','C']],
                'tactics':['Taktik 1','Taktik 2'],'outreach':[{'institution':'Örnek','channel':'Kurumsal form','source_url':'https://example.com/official','subject':'Ortak pilot','body':'Merhaba, ortak pilot öneriyoruz.'}],
-               'chair_actions':['İncele'],'tradeoffs':['CFO itirazı kabul'],'kpis':['2 görüşme hedefi']}
+               'chair_actions':['İncele'],'tradeoffs':['CFO itirazı kabul'],'kpis':['2 görüşme hedefi'],'opportunities':[{'name':'Örnek','source_url':'https://example.com/official','join_url':'','category':'Topluluk','date':'2026-12-03','why':'Pilot','next_step':'İncele','priority':'Yüksek'}],'social_pulse':[]}
         def answer(db,day,code,instructions,context,search=False,ceo=False):
             return (json.dumps(brief,ensure_ascii=False) if ceo else 'Somut öneri '+code,[{'url':'https://example.com/official','title':'Örnek'}] if search else [])
         env={'LIVE_ENABLED':'true','OPENAI_API_KEY':'test','SUPABASE_URL':'https://example.com','SUPABASE_SECRET_KEY':'test'}
@@ -69,6 +69,25 @@ class Tests(unittest.TestCase):
         self.assertEqual(args[3],'completed')
         self.assertEqual(len(args[2]),13)
         self.assertTrue(all(t['requires_approval'] for t in args[1]['tasks']))
+
+    def test_social_source_validation_and_visual_report(self):
+        er=main.er
+        msgs=[{'agent':'CIO','body':'<script>unsafe</script>','sources':[{'url':'https://x.com/org/status/123','title':'Örnek gönderi'},{'url':'https://instagram.com/org/','title':'Örnek kurum'}]}]
+        brief={'summary':'Örnek','decisions':['Pilot'],'opportunities':[{'name':'Örnek kurum','category':'Topluluk','priority':'Yüksek','source_url':'https://instagram.com/org/','join_url':'https://chat.whatsapp.com/unknown','date':'2026-12-03','why':'Ortak hedef','next_step':'İncele'}],
+               'social_pulse':[{'topic':'Ankara','platform':'Yanlış','signal':'Örnek','date':'2026-12-03','action':'İncele','source_url':'https://x.com/org/status/123'}]}
+        er.validate_research(brief,msgs)
+        self.assertEqual(brief['opportunities'][0]['join_url'],'')
+        self.assertEqual(brief['social_pulse'][0]['platform'],'X')
+        self.assertEqual(er.counts(msgs)['X'],1)
+        self.assertEqual(er.counts(msgs)['Threads'],0)
+        self.assertEqual(er.channel('https://notinstagram.com/'),'Yerel web')
+        with tempfile.TemporaryDirectory() as d:
+            p=er.render_report('2026-12-03',msgs,brief,'completed',False,Path(d))
+            page=p.read_text()
+            self.assertIn('FIRSAT RADARI',page)
+            self.assertIn('https://x.com/org/status/123',page)
+            self.assertNotIn('<script>unsafe</script>',page)
+            self.assertNotIn('https://chat.whatsapp.com/unknown',page)
 
 if __name__=='__main__': unittest.main()
 
