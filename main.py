@@ -127,7 +127,7 @@ def render(day, messages, brief, status, demo):
     data={'date':day,'demo':demo,'status':status,'messages':messages,'brief':brief}
     (out/'report.json').write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding='utf-8')
     page=er.render_report(day,messages,brief,status,demo,out,quality_issues(brief))
-    if os.getenv('GITHUB_ACTIONS')=='true' and not demo:
+    if os.getenv('GITHUB_ACTIONS')=='true' and not os.getenv('YNKP_TEST_MODE'):
         er.make_pdf(page)
     (out/'icra_dosyasi.txt').write_text('\n\n'.join([day+' | '+status,brief.get('summary',''), 'KARARLAR\n'+'\n'.join(brief.get('decisions',[])), 'GÖREVLER (öneri)\n'+'\n'.join(t['owner']+' | '+t['due_date']+' | '+t['title'] for t in brief.get('tasks',[])),*executive_sections(brief)]),encoding='utf-8')
 
@@ -143,6 +143,8 @@ def quality_issues(brief):
         issues.append('Kullanılabilir iş birliği taslağı eksik.')
     if not brief.get('kpis') or not brief.get('chair_actions') or not brief.get('tradeoffs'):
         issues.append('KPI, başkan aksiyonu veya tartışma sonucu eksik.')
+    if not any(x.get('source_url') for x in brief.get('opportunities',[])):
+        issues.append('Kaynaklı fırsat kartı bulunamadı; araştırma kapsamı sınırlı.')
     return issues
 
 def executive_sections(brief):
@@ -170,6 +172,12 @@ def notify(day,brief,msgs=(),status='completed'):
         vals=brief.get(key,[])[:3]
         if vals: summary+='\n\n<b>'+label+'</b>\n'+'\n'.join('• '+esc(v[:220]) for v in vals)
     summary+='\n\n<b>🔎 Araştırma:</b> '+str(len(er.sources_of(msgs)))+' farklı kaynak bağlantısı · '+str(len([x for x in brief.get('opportunities',[]) if x.get('source_url')]))+' kaynaklı fırsat'
+    top=[x for x in brief.get('opportunities',[]) if x.get('source_url')][:2]
+    if top:
+        summary+='\n\n<b>🧭 ÖNCELİKLİ FIRSATLAR</b>\n'+'\n'.join('• '+esc((x.get('name','')+' — '+x.get('next_step',''))[:160]) for x in top)
+    pulse=[x for x in brief.get('social_pulse',[]) if x.get('source_url')][:1]
+    if pulse:
+        summary+='\n\n<b>💬 SOSYAL NABIZ</b>\n'+esc((pulse[0].get('platform','')+' | '+pulse[0].get('topic',''))[:160])
     summary+='\n\nAyrıntılı görsel rapor, iş birliği taslakları ve bağlantılar ekte. Gönderilmemiş taslaklar; dış eylem onaya bağlı.'
     send_html(summary)
     # Send copyable work products separately, without flooding the chairman with the full transcript.
