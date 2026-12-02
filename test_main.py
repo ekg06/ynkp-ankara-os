@@ -159,5 +159,24 @@ class Tests(unittest.TestCase):
         self.assertEqual(b['opportunities'][0]['name'],'Sourced')
         self.assertFalse(b['learning']['preference_trained'])
 
+    def test_preview_once_and_no_meeting_overwrite(self):
+        env={'LIVE_ENABLED':'true','OPENAI_API_KEY':'test','SUPABASE_URL':'https://example.com','SUPABASE_SECRET_KEY':'test'}
+        for used in (True,False):
+            with self.subTest(used=used):
+                db=Mock()
+                def call(path,*args):
+                    if path.startswith('ynkp_meetings?select=id'): return [{'id':'old','status':'completed'}]
+                    if path.startswith('ynkp_notes?select=id'): return [{'id':1}] if used else []
+                    if '?' in path: return []
+                    return None
+                db.call.side_effect=call
+                with patch.dict(main.os.environ,env),patch.object(main,'DB',return_value=db),patch.object(main,'ask',side_effect=main.BudgetStop('limit')) as ask,patch.object(main,'notify'),patch.object(main,'render'):
+                    if used: main.live('2026-12-02',preview=True)
+                    else:
+                        with self.assertRaises(main.BudgetStop): main.live('2026-12-02',preview=True)
+                self.assertEqual(ask.call_count,0 if used else 1)
+                writes=[c.args[0] for c in db.call.call_args_list if len(c.args)>1]
+                self.assertEqual(writes,[] if used else ['ynkp_notes'])
+
 if __name__=='__main__': unittest.main()
 
