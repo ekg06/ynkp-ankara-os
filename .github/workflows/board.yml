@@ -3,9 +3,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'demo, live veya feedback'
+        description: 'demo, live, preview veya feedback'
         type: choice
-        options: [demo, live, feedback]
+        options: [demo, live, preview, feedback]
         default: demo
       feedback_day:
         description: 'Feedback: rapor tarihi (YYYY-MM-DD)'
