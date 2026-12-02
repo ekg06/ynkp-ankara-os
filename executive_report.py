@@ -61,7 +61,7 @@ def render_report(day,messages,brief,status,demo,out,issues=()):
     metrics=[(len(src),'Kaynak bağlantısı'),(len([x for x in opportunity if x.get('source_url')]),'Kaynaklı fırsat'),(len(decision),'İcra kararı'),(len(brief.get('outreach',[])),'İletişim taslağı')]
     mhtml='<div class="metrics">'+''.join('<div class="metric"><strong>'+str(n)+'</strong><span>'+t+'</span></div>' for n,t in metrics)+'</div>'
     state={'completed':'Tamamlandı','needs_review':'İnceleme gerekli','budget_stop':'Bütçe nedeniyle kısmi','failed':'Kısmi / hata','demo':'Örnek veri'}.get(status,status)
-    top='<header><div class="eyebrow">YNKP ANKARA / EXECUTIVE INTELLIGENCE</div><h1>Ankara’nın nabzı.<br>İcranın gündemi.</h1><p>'+esc(day)+' &nbsp; | &nbsp; '+esc(state)+' &nbsp; | &nbsp; '+('DEMO - gerçek araştırma değil' if demo else 'Özel yönetim raporu')+'</p></header>'
+    top='<header><div class="eyebrow">YNKP ANKARA / EXECUTIVE INTELLIGENCE</div><h1>Ankara’nın nabzı.<br>İcranın gündemi.</h1><p>'+esc(day)+' &nbsp; | &nbsp; '+esc(state)+' &nbsp; | &nbsp; '+('DEMO - gerçek araştırma değil' if demo else ('Canlı önizleme · normal kayıt değişmedi' if brief.get('preview') else 'Özel yönetim raporu'))+'</p></header>'
     warning='<div class="warning"><b>Rapor notu</b><p>'+esc(' '.join(issues))+'</p></div>' if issues and not demo else ''
     gate=brief.get('quality_review',{})
     gate_html=''
