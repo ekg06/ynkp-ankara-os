@@ -63,7 +63,13 @@ def render_report(day,messages,brief,status,demo,out,issues=()):
     state={'completed':'Tamamlandı','needs_review':'İnceleme gerekli','budget_stop':'Bütçe nedeniyle kısmi','failed':'Kısmi / hata','demo':'Örnek veri'}.get(status,status)
     top='<header><div class="eyebrow">YNKP ANKARA / EXECUTIVE INTELLIGENCE</div><h1>Ankara’nın nabzı.<br>İcranın gündemi.</h1><p>'+esc(day)+' &nbsp; | &nbsp; '+esc(state)+' &nbsp; | &nbsp; '+('DEMO - gerçek araştırma değil' if demo else 'Özel yönetim raporu')+'</p></header>'
     warning='<div class="warning"><b>Rapor notu</b><p>'+esc(' '.join(issues))+'</p></div>' if issues and not demo else ''
-    one=section('01 / YÖNETİM KURULU','Bugün hangi kararı alıyoruz?', '<p class="summary">'+esc(brief.get('summary','Toplantı tamamlanmadı.'))+'</p>'+warning+'<h3>Öncelikli kararlar</h3>'+items(decision)+'<h3>Başkanın yapacağı işler</h3>'+items(actions)+'<h3>Özel onay gerekenler</h3>'+items(brief.get('approval_requests',[])))
+    gate=brief.get('quality_review',{})
+    gate_html=''
+    if gate:
+        names={'evidence':'Kanıt','actionability':'Uygulanabilirlik','impact':'Etki','originality':'Özgünlük','readiness':'Teslimat hazırlığı'}
+        grade='CEO ONAYLI' if gate.get('passed') and status=='completed' else 'ONAYLANMADI / İÇ TASLAK'
+        gate_html=card(grade,'SON KALİTE KAPISI',field('İç değerlendirme',str(gate.get('average','-'))+'/100 · Tur '+str(gate.get('attempt','-')))+field('Gerekçe',gate.get('reason'))+items([names.get(k,k)+': '+str(v)+'/100' for k,v in gate.get('scores',{}).items()]))
+    one=section('01 / YÖNETİM KURULU','Bugün hangi kararı alıyoruz?', '<p class="summary">'+esc(brief.get('summary','Toplantı tamamlanmadı.'))+'</p>'+warning+gate_html+'<h3>Öncelikli kararlar</h3>'+items(decision)+'<h3>Başkanın yapacağı işler</h3>'+items(actions)+'<h3>Özel onay gerekenler</h3>'+items(brief.get('approval_requests',[])))
     bars=''.join('<div class="barrow"><span>'+esc(k)+'</span><div class="track"><div class="bar" style="width:'+str(round(100*v/max(1,max(coverage.values()))))+'%"></div></div><b>'+str(v)+'</b></div>' for k,v in coverage.items())
     cards=''.join(card(x.get('topic','Başlık'),x.get('platform','Teyit gerekli'),field('Gözlenen sinyal',x.get('signal'))+field('YNKP için hamle',x.get('action'))+field('Tarih / belirsizlik',x.get('date'))+link(x.get('source_url',''),'Kaynak gönderi / sayfa')) for x in pulse)
     two=section('02 / SOSYAL NABIZ','Ankara ne konuşuyor?',cards or '<p class="muted">Bu çalışmada kaynaklı sosyal gündem başlığı bulunamadı.</p>')
