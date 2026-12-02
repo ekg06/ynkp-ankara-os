@@ -1,3 +1,11 @@
+# V1.6 — Öğrenen icra kurulu
+
+Yerel, düzenlileştirilmiş lojistik regresyon (Python standart kütüphanesi) iki ayrı model eğitir: başkan tercihi (approve/reject) ve gerçekleşen saha sonucu (positive/negative). Fırsatın adı/kategorisi, kaynak platformu ve açık katılım bağlantısı gibi özellikler kullanılır. Her hedef için en az 10 etiket ve iki sınıftan en az ikişer örnek gerekir; aksi halde şeffaf kural tabanlı sıralama kullanılır. Her toplantıda son 500 nottan çıkarılan benzersiz geri bildirimlerle yeniden eğitim yapılır; en son geçerli tercih ve sonuç ayrı tutulur. Son 60 tamamlanan rapordan geçmiş fırsatlar tanınır; son 14 rapordan ve son geri bildirimlerden ajanlara bağlam verilir. Kaynaklı adaylar daima öndedir; yeni bir kaynaklı adayın görünürlüğü korunur. Puanlar sıralama sinyalidir, kalibre edilmiş başarı olasılığı değildir. Yapay zekânın kendi kalite puanı eğitim etiketi yapılmaz. Ek model API çağrısı, abonelik, tablo veya SQL kurulumu yoktur.
+
+Geri bildirim: Actions → YNKP AI Yonetim Kurulu → Run workflow → mode=feedback. Rapor tarihi, PDF/Telegram'daki 12 karakterli fırsat kodu, tercih ve/veya gözlemlenmiş saha sonucu seçilir; kısa gerekçe isteğe bağlıdır. Henüz gerçekleşmemiş sonuç için none seçin. Yalnızca CEO onaylı kaynaklı fırsatlar kabul edilir; geri bildirim üçüncü kişiye mesaj göndermez veya görev icra etmez. Notları kişisel veri içermeden yazın. Veriler mevcut özel ynkp_notes tablosunda JSON olarak tutulur. Demo gerçek eğitim verisi üretmez. Testler Actions demo çalıştırmasında doğrulanır; bu sürümün canlı performansı ve gerçek veriyle genelleme başarısı henüz doğrulanmamıştır.
+
+---
+
 # V1.5 — CEO son kalite kapısı
 
 CEO taslağı tamamlandıktan ve kaynak URL'leri kontrol edildikten sonra ayrı bir model çağrısı ile son teslimat değerlendirmesi yapılır. Kanıt, uygulanabilirlik, etki, özgünlük ve teslimat hazırlığı 0–100 puanlanır. Geçiş için CEO'nun açık onayı, ortalama en az 85, her kriter en az 75 ve kodun somut teslimat kontrolleri gerekir. En az iki farklı isimli kaynaklı fırsat, üç tarihli görev, üç karar, iki taktik, en az bir kaynaklı iş birliği metni, KPI ve stratejik tercih gerekçeleri beklenir. Puanlar modelin iç değerlendirmesidir, bağımsız doğrulama değildir.
