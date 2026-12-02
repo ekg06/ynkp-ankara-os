@@ -20,6 +20,7 @@ INPUT_RATE, OUTPUT_RATE, SEARCH_RATE = 1.0, 5.0, 0.01
 TZ = ZoneInfo('Europe/Istanbul')
 
 class BudgetStop(Exception): pass
+class ReservationStop(BudgetStop): pass
 
 def request(url, method='GET', data=None, headers=None):
     req = urllib.request.Request(url, data=None if data is None else json.dumps(data, ensure_ascii=False).encode(),
@@ -47,7 +48,7 @@ class DB:
         uid = str(uuid.uuid4())
         ok = self.call('rpc/ynkp_reserve','POST',dict(p_id=uid,p_day=day,p_agent=agent,p_amount=amount,
                          p_month_limit=min(12,float(CONFIG['monthly_usd_limit'])),p_day_limit=min(.4,float(CONFIG['daily_usd_limit']))))
-        if ok is not True: raise BudgetStop('Günlük veya aylık bütçe rezervasyon sınırı doldu.')
+        if ok is not True: raise ReservationStop('Günlük veya aylık bütçe rezervasyon sınırı doldu.')
         return uid
     def settle(self, uid, cost):
         self.call('ynkp_usage?id=eq.'+uid,'PATCH',{'charged':round(cost,8)})
@@ -405,7 +406,7 @@ def live(day,preview=False,recovery=False):
             try:
                 revised,sources=ask(db,day,'CIO','Ankara araştırma ve iş birliği ekibi adına hedefli yeniden web araştırması yap. Eksik kanıtı ve gerçek kurum/katılım kanalını bul; resmi ve güncel kaynak URLleri, tarih, karşılıklı değer ve ilk adım ver. Özel gruplara girme, kişisel veri toplama, dış iletişim kurma. Kaynak yoksa belirt. Araştırma odağı: '+focus2,repair_prompt,search=True)
                 record('CIO · Hedefli yeniden araştırma [REV]',revised,sources)
-            except BudgetStop:
+            except ReservationStop:
                 # Do not claim new evidence. A cheaper synthesis may still repair omitted existing evidence.
                 revised='Ek araştırma bütçe sınırı nedeniyle tamamlanamadı. Sadece ilk araştırmanın kaynaklarını kullan; yeni bilgi uydurma. Eksik kanıtlı iddiaları çıkar veya koşullu yaz.'
                 sources=[]
