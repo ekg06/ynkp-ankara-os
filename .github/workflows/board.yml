@@ -1,10 +1,9 @@
-
 name: YNKP AI Yonetim Kurulu
 on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'demo: ücretsiz test, live: gerçek API çağrıları'
+        description: 'demo veya live'
         type: choice
         options: [demo, live]
         default: demo
