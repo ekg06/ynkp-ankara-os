@@ -116,5 +116,48 @@ class Tests(unittest.TestCase):
             self.assertNotIn('<script>unsafe</script>',page)
             self.assertNotIn('https://chat.whatsapp.com/unknown',page)
 
+    def test_ml_learns_only_explicit_labels(self):
+        ml=main.ml
+        good={'name':'Kültür sanat topluluğu','category':'kültür','source_url':'https://example.com/a','join_url':''}
+        bad={'name':'Ticari reklam firması','category':'reklam','source_url':'https://example.com/b','join_url':''}
+        examples=[(ml.features(good),1),(ml.features(bad),0)]*6
+        self.assertIsNone(ml.fit(examples[:8]))
+        self.assertIsNone(ml.fit([(ml.features(good),1)]*12))
+        model=ml.fit(examples)
+        self.assertGreater(ml.predict(model,good),ml.predict(model,bad))
+        b={'opportunities':[dict(good),dict(bad)]}
+        feedback=[{'opportunity':good if i%2==0 else bad,'decision':'approve' if i%2==0 else 'reject'} for i in range(12)]
+        ml.rank('2026-12-03',b,feedback,[])
+        self.assertTrue(b['learning']['preference_trained'])
+        self.assertFalse(b['learning']['outcome_trained'])
+        self.assertEqual(b['learning']['outcome_labels'],0)
+        self.assertEqual(b['opportunities'][0]['name'],good['name'])
+
+    def test_feedback_snapshot_and_deduplication(self):
+        ml=main.ml; day='2026-12-03'
+        o={'name':'Örnek kurum','category':'kültür','source_url':'https://example.com','join_url':''}
+        ident=ml.opportunity_id(day,o)
+        db=Mock(); db.call.return_value=[{'day':day,'brief':{'quality_review':{'passed':True},'opportunities':[o]}}]
+        ml.record_feedback(db,day,ident,'approve','none','uygun')
+        old=db.call.call_args.args[2]
+        ml.record_feedback(db,day,ident,'none','positive','görüşme gerçekleşti')
+        new=db.call.call_args.args[2]
+        rows=ml.parse_feedback([new,old,old,{'body':'ordinary note'}])
+        self.assertEqual(len(rows),1)
+        self.assertEqual(rows[0]['decision'],'approve')
+        self.assertEqual(rows[0]['outcome'],'positive')
+        self.assertEqual(ml.models(rows)[0][1],1)
+        self.assertEqual(ml.models(rows)[1][1],1)
+        with self.assertRaises(ValueError): ml.record_feedback(db,day,'000000000000','approve')
+        db.call.return_value=[{'day':day,'brief':{'quality_review':{'passed':False},'opportunities':[o]}}]
+        with self.assertRaises(ValueError): ml.record_feedback(db,day,ident,'approve')
+
+    def test_ml_unsourced_never_outranks_sourced(self):
+        ml=main.ml
+        b={'opportunities':[{'name':'Unverified','source_url':'','join_url':'https://example.com/j','next_step':'a','why':'b'},{'name':'Sourced','source_url':'https://example.com'}]}
+        ml.rank('2026-12-03',b,[],[])
+        self.assertEqual(b['opportunities'][0]['name'],'Sourced')
+        self.assertFalse(b['learning']['preference_trained'])
+
 if __name__=='__main__': unittest.main()
 
