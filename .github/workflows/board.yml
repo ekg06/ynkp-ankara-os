@@ -3,10 +3,32 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'demo veya live'
+        description: 'demo, live veya feedback'
         type: choice
-        options: [demo, live]
+        options: [demo, live, feedback]
         default: demo
+      feedback_day:
+        description: 'Feedback: rapor tarihi (YYYY-MM-DD)'
+        type: string
+        required: false
+      feedback_id:
+        description: 'Feedback: 12 karakterli firsat kodu'
+        type: string
+        required: false
+      feedback_decision:
+        description: 'Baskan tercihi'
+        type: choice
+        options: [none, approve, reject]
+        default: none
+      feedback_outcome:
+        description: 'Gerceklesmis saha sonucu (olculmediyse none)'
+        type: choice
+        options: [none, positive, negative]
+        default: none
+      feedback_note:
+        description: 'Kisa gerekce veya saha sonucu (kisisel veri yazma)'
+        type: string
+        required: false
   schedule:
     - cron: '17 14 * * *'
 permissions:
@@ -26,6 +48,11 @@ jobs:
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
       LIVE_ENABLED: ${{ vars.LIVE_ENABLED }}
       MODE: ${{ inputs.mode || 'live' }}
+      FEEDBACK_DAY: ${{ inputs.feedback_day }}
+      FEEDBACK_ID: ${{ inputs.feedback_id }}
+      FEEDBACK_DECISION: ${{ inputs.feedback_decision || 'none' }}
+      FEEDBACK_OUTCOME: ${{ inputs.feedback_outcome || 'none' }}
+      FEEDBACK_NOTE: ${{ inputs.feedback_note }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
