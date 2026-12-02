@@ -319,7 +319,7 @@ def review_board(db,day,brief,msgs,context,record):
     record('CEO · Son kalite kontrolü',json.dumps(result,ensure_ascii=False),sources)
     return result
 
-def live(day,preview=False):
+def live(day,preview=False,recovery=False):
     if os.getenv('LIVE_ENABLED','').lower()!='true':
         print('LIVE_ENABLED=true değil; ücretli çağrı yapılmadı.'); return
     for k in ('OPENAI_API_KEY','SUPABASE_URL','SUPABASE_SECRET_KEY'):
@@ -329,6 +329,11 @@ def live(day,preview=False):
     if preview:
         # Same concurrency group as live; retain a durable attempt marker, even on failure.
         marker='YNKP_PREVIEW_ATTEMPT_V1:'+day
+        if recovery:
+            # One explicit recovery after the 2026-12-02 failed preview; never bypass the usage ledger.
+            if day!='2026-12-02' or not db.call('ynkp_notes?select=id&body=eq.'+urllib.parse.quote(marker,safe='')+'&limit=1'):
+                print('Bu kurtarma modu yalnızca 2 Aralık tarihli önceki önizleme için geçerli.'); return
+            marker='YNKP_PREVIEW_RECOVERY_V1:'+day
         if db.call('ynkp_notes?select=id&body=eq.'+urllib.parse.quote(marker,safe='')+'&limit=1'):
             print('Bugünkü canlı önizleme hakkı kullanılmış. Ücretli çağrı yapılmadı.'); return
         db.call('ynkp_notes','POST',{'body':marker})
@@ -407,11 +412,11 @@ def live(day,preview=False):
     if status=='needs_review': raise RuntimeError('CEO son kalite onayı vermedi; taslaklar saklandı.')
 
 if __name__=='__main__':
-    parser=argparse.ArgumentParser(); parser.add_argument('--mode',choices=['demo','live','feedback','preview'],default='demo'); a=parser.parse_args()
+    parser=argparse.ArgumentParser(); parser.add_argument('--mode',choices=['demo','live','feedback','preview','preview_retry'],default='demo'); a=parser.parse_args()
     if a.mode=='feedback':
         ml.record_feedback(DB(),os.environ['FEEDBACK_DAY'],os.environ['FEEDBACK_ID'].strip(),os.getenv('FEEDBACK_DECISION','none'),os.getenv('FEEDBACK_OUTCOME','none'),os.getenv('FEEDBACK_NOTE',''))
         print('Başkan geri bildirimi kaydedildi; ücretli API çağrısı yapılmadı.')
-    elif a.mode=='preview':
-        live(dt.datetime.now(TZ).date().isoformat(),preview=True)
+    elif a.mode in ('preview','preview_retry'):
+        live(dt.datetime.now(TZ).date().isoformat(),preview=True,recovery=a.mode=='preview_retry')
     else:
         (demo if a.mode=='demo' else live)(dt.datetime.now(TZ).date().isoformat())
