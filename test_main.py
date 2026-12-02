@@ -178,5 +178,33 @@ class Tests(unittest.TestCase):
                 writes=[c.args[0] for c in db.call.call_args_list if len(c.args)>1]
                 self.assertEqual(writes,[] if used else ['ynkp_notes'])
 
+    def test_token_limit_retry_reconciles_both_calls(self):
+        db=Mock();db.reserve.side_effect=['first','second']
+        initial={'status':'incomplete','incomplete_details':{'reason':'max_output_tokens'},'usage':{'input_tokens':1000,'output_tokens':2600},'output':[]}
+        final={'status':'completed','usage':{'input_tokens':1000,'output_tokens':100},'output':[{'type':'message','content':[{'type':'output_text','text':'Tamam','annotations':[]}]}]}
+        with patch.dict(main.os.environ,{'OPENAI_API_KEY':'test'}),patch.object(main,'request',side_effect=[initial,final]) as req:
+            self.assertEqual(main.ask(db,'2026-12-02','CGO','i','c'),('Tamam',[]))
+        self.assertEqual(req.call_count,2)
+        self.assertGreater(req.call_args_list[1].args[2]['max_output_tokens'],req.call_args_list[0].args[2]['max_output_tokens'])
+        self.assertEqual(db.reserve.call_count,2)
+        self.assertEqual(db.settle.call_count,2)
+
+    def test_non_token_incomplete_is_not_retried(self):
+        db=Mock();db.reserve.return_value='first'
+        response={'status':'incomplete','incomplete_details':{'reason':'content_filter'},'usage':{'input_tokens':1000,'output_tokens':100},'output':[]}
+        with patch.dict(main.os.environ,{'OPENAI_API_KEY':'test'}),patch.object(main,'request',return_value=response) as req:
+            with self.assertRaisesRegex(RuntimeError,'CGO.*content_filter'):
+                main.ask(db,'2026-12-02','CGO','i','c')
+        self.assertEqual(req.call_count,1)
+
+    def test_retry_budget_blocks_second_request(self):
+        db=Mock();db.reserve.side_effect=['first',main.BudgetStop('limit')]
+        response={'status':'incomplete','incomplete_details':{'reason':'max_output_tokens'},'usage':{'input_tokens':1000,'output_tokens':2600},'output':[]}
+        with patch.dict(main.os.environ,{'OPENAI_API_KEY':'test'}),patch.object(main,'request',return_value=response) as req:
+            with self.assertRaises(main.BudgetStop):
+                main.ask(db,'2026-12-02','CGO','i','c')
+        self.assertEqual(req.call_count,1)
+        self.assertEqual(db.settle.call_count,1)
+
 if __name__=='__main__': unittest.main()
 
