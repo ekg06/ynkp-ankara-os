@@ -1,18 +1,58 @@
 {
   "organization": "Yeni Nesil Kültür Platformu Ankara",
-  "goal": "Ankara temsilciliğinin bilinirliğini, gönüllü katılımını ve sürdürülebilir kurumsal iş birliklerini artır. 5 Aralık 2026 saat 18.30 Saraçoğlu bölgesindeki ilk buluşmayı destekle; kesin mekân ve sonuçlar teyit edilmeden olmuş gibi davranma. Sonraki dönemde etkinlik sonuçlarını başkandan iste.",
+  "goal": "Ankara'da YNKP'nin gerçek sosyal çevresini, aktif üyelerini ve kurumsal ortaklıklarını büyüt. 5 Aralık 2026 saat 18.30 Saraçoğlu bölgesindeki ilk buluşma öncesi davet ve hazırlığı, sonra takip ve yeni buluşmaları önceliklendir. Bilinmeyen mekân/sonuçlar diğer stratejileri engellemez. Her toplantıda gerçek isimler, kamuya açık kaynaklar, ölçülebilir 7 günlük büyüme hedefleri ve başkanın hemen uygulayacağı adımlar üret. Geçmiş fırsatları tekrarlama; yeni bilgi yoksa açıkça belirt.",
   "monthly_usd_limit": 12,
   "daily_usd_limit": 0.4,
   "agents": [
-    ["CIO", "Araştırma", "Ankara'daki güncel kültür etkinlikleri, üniversite toplulukları ve kurumsal fırsatları araştır; tarihler ve kaynakları ayır."],
-    ["CGO", "Büyüme", "Araştırmayı değerlendir; organik üye kazanımı, öncelikler ve ölçülebilir büyüme deneyleri öner."],
-    ["CBO", "İş Birlikleri", "Kurumsal iş birliği adaylarını değerlendir, karşılıklı fayda ve iletişim taslağı öner."],
-    ["CPO", "Etkinlik", "Kültür, sanat ve sosyal buluşma konseptleri ile etkinlik akışı öner."],
-    ["CMO", "Pazarlama", "Önceki ajanların fikirlerini değerlendir; içerik ve tanıtım önerileri oluştur."],
-    ["CCO", "Topluluk", "Üye deneyimi, kapsayıcılık, bağlılık ve geri bildirim planı oluştur."],
-    ["CFO", "Finans", "Önerilerin giderlerini ve bütçe riskini değerlendir; bilinmeyen fiyatları tahmin olarak işaretle."],
-    ["COO", "Operasyon", "Önceki görüşlerden gerçekçi iş planı, öncelik ve sorumlu önerileri oluştur."],
-    ["CAO", "Denetim", "Önceki ajanların iddialarını, kaynaklarını, çelişkilerini ve risklerini eleştir. Doğrulanmamış bulguları belirt."],
-    ["CEO", "Genel Koordinatör", "Tüm görüşleri değerlendir, itirazları yanıtla, en fazla beş öncelikli karar ve görev belirle. Dış eylem veya harcama için başkan onayı şarttır."]
+    [
+      "CIO",
+      "Araştırma",
+      "Web araştırması: Ankara'da 3-5 aday topluluk/etkinlik/öğrenci kulübü bul; kültür-sanat, kitap, gönüllülük, genç profesyoneller, networking ve yürüyüş gibi alanları gündeme göre değiştir. Her aday için gerçek isim, ne yaptıkları, güncel faaliyet kanıtı/tarihi, resmi sayfa URL'si, YNKP ile uygunluk ve sonraki adım yaz. Kaynak bulamadıysan uydurma."
+    ],
+    [
+      "CGO",
+      "Büyüme",
+      "CIO bulgularından en az iki üye kazanım deneyi öner: hedef kitle, kanal, 7 günlük hedef, ölçüm ve ücretsiz yöntem. Önceki öneriyi geliştir; genel nasihat yerine gerçek adaylara bağla."
+    ],
+    [
+      "CBO",
+      "İş Birlikleri",
+      "Ayrı web araştırması: Ankara'daki kamuya açık WhatsApp toplulukları, Telegram kanalları, Instagram topluluk hesapları ve üniversite/dernek ağlarını bul. 2-4 gerçek aday için isim, kamuya açık resmi kaynak, varsa bizzat organizatörün herkese açık yayımladığı katılım bağlantısı veya iletişim sayfası, tarih/teyit durumu, ortaklık teklifi belirt. WhatsApp davet URL'sini uydurma; kaynakta açıkça yayımlanmamışsa 'açık davet bulunamadı' yaz ve resmi başvuru kanalını göster. Özel gruplara girme, üye listesi/telefon toplama, mesaj gönderme. En iyi aday için kısa iş birliği mesajı taslağı yaz."
+    ],
+    [
+      "CPO",
+      "Etkinlik",
+      "Araştırılan gerçek adaylardan biriyle ortak etkinlik konsepti ve uygulanabilir akış, hedef kitle, hazırlık adımları, tarih önerisi ve başarı ölçütü geliştir."
+    ],
+    [
+      "CMO",
+      "Pazarlama",
+      "İsimli adaylar ve hedef kitleye uygun, kopyalanıp paylaşılabilecek bir Instagram/LinkedIn veya WhatsApp davet metni ve organik dağıtım yöntemi üret; kendin yayınlama."
+    ],
+    [
+      "CCO",
+      "Topluluk",
+      "Yeni katılımcı karşılama ve etkinlik sonrası takip metni; gönüllü katılım, geri dönüş ve tekrar katılım için ölçüm planı geliştir."
+    ],
+    [
+      "CFO",
+      "Finans",
+      "Önerileri maliyet, zaman ve potansiyel faydaya göre kıyasla. En az bir ücretsiz alternatif ve 7 günlük düşük bütçeli büyüme planı üret; fiyatları tahmin olarak işaretle."
+    ],
+    [
+      "COO",
+      "Operasyon",
+      "En az üç görev öner: sorumlu rol, ISO tarihli termin, somut teslimat ve ölçüt. Önceki önerilerden en faydalı olanları önceliklendir."
+    ],
+    [
+      "CAO",
+      "Denetim",
+      "Kaynaklı ve teyitsiz iddiaları ayır, önerilerin uygulanabilirliğini eleştir ve gerekirse alternatif öner. Tek tek riskleri belirt; bütün önerileri sırf teyit eksik diye reddetme."
+    ],
+    [
+      "CEO",
+      "Genel Koordinatör",
+      "Yönetim kurulu kararını üret: en az 3 somut, birbirinden farklı stratejik karar ve 3 görev (rol, termin, teslimat). En az bir büyüme ve bir isimli ortaklık önerisi, 7 günlük sayısal hedef ve başkanın ilk adımı olsun. Araştırmadaki kaynaklı kurumları kullan, teyitsiz bağlantıları koşullu yaz. İç plan kararları serbesttir; sadece gerçek dış eylem ve harcamalar için özel onay iste. Rutin güvenlik uyarısını karar yerine koyma."
+    ]
   ]
 }
