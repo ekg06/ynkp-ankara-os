@@ -48,27 +48,54 @@ class Tests(unittest.TestCase):
         for token in ['https://example.com/official','Maliyet itirazı','İtiraza cevap','T2']:
             self.assertIn(token,ctx)
 
-    def test_full_board_three_phases_without_network(self):
-        db=Mock()
-        db.call.side_effect=lambda path,*a,**k: [] if '?' in path and not a else None
+    def test_full_board_review_paths_without_network(self):
         brief={'summary':'İcra planı','decisions':['D1','D2','D3'],'approval_requests':['Taslağı incele'],
                'tasks':[{'owner':'COO','title':x,'due_date':'2026-12-03','requires_approval':False} for x in ['A','B','C']],
-               'tactics':['Taktik 1','Taktik 2'],'outreach':[{'institution':'Örnek','channel':'Kurumsal form','source_url':'https://example.com/official','subject':'Ortak pilot','body':'Merhaba, ortak pilot öneriyoruz.'}],
-               'chair_actions':['İncele'],'tradeoffs':['CFO itirazı kabul'],'kpis':['2 görüşme hedefi'],'opportunities':[{'name':'Örnek','source_url':'https://example.com/official','join_url':'','category':'Topluluk','date':'2026-12-03','why':'Pilot','next_step':'İncele','priority':'Yüksek'}],'social_pulse':[]}
-        def answer(db,day,code,instructions,context,search=False,ceo=False):
-            return (json.dumps(brief,ensure_ascii=False) if ceo else 'Somut öneri '+code,[{'url':'https://example.com/official','title':'Örnek'}] if search else [])
+               'tactics':['Taktik 1','Taktik 2'],'outreach':[{'institution':'Örnek','channel':'Kurumsal form','source_url':'https://example.com/official','subject':'Ortak pilot','body':'Merhabalar, birlikte bir ortak kültür etkinliği düzenlemeyi ve bu hafta kısa bir tanışma görüşmesi yapmayı öneriyoruz.'}],
+               'chair_actions':['İncele'],'tradeoffs':['CFO itirazı kabul'],'kpis':['2 görüşme hedefi'],'opportunities':[{'name':name,'source_url':url,'join_url':'','category':'Topluluk','date':'2026-12-03','why':'Pilot','next_step':'İncele','priority':'Yüksek'} for name,url in [('Örnek A','https://example.com/official'),('Örnek B','https://example.com/other')]],'social_pulse':[]}
         env={'LIVE_ENABLED':'true','OPENAI_API_KEY':'test','SUPABASE_URL':'https://example.com','SUPABASE_SECRET_KEY':'test'}
-        with patch.dict(main.os.environ,env),patch.object(main,'DB',return_value=db),patch.object(main,'ask',side_effect=answer) as ask,patch.object(main,'notify') as notify,patch.object(main,'render'):
-            main.live('2026-12-03')
-        calls=ask.call_args_list
-        self.assertEqual(len(calls),13)
-        self.assertEqual([c.args[2] for c in calls if c.kwargs['search']],['CIO','CBO'])
-        self.assertEqual([c.args[2] for c in calls[-4:]],['CGO','CBO','COO','CEO'])
-        self.assertIn('[T2]',calls[-1].args[4])
-        args=notify.call_args.args
-        self.assertEqual(args[3],'completed')
-        self.assertEqual(len(args[2]),13)
-        self.assertTrue(all(t['requires_approval'] for t in args[1]['tasks']))
+        for verdicts,count,state in [([True],14,'completed'),([False,True],17,'completed'),([False,False],17,'needs_review')]:
+            with self.subTest(verdicts=verdicts):
+                db=Mock()
+                db.call.side_effect=lambda path,*a,**k: [] if '?' in path and not a else None
+                it=iter(verdicts)
+                def answer(db,day,code,instructions,context,search=False,ceo=False,review=False):
+                    if review:
+                        ok=next(it)
+                        return json.dumps({'approved':ok,'scores':{k:90 if ok else 50 for k in ('evidence','actionability','impact','originality','readiness')},'reason':'Test','corrections':['Kaynak ekle'],'research_focus':'Örnek'}),[]
+                    return (json.dumps(brief,ensure_ascii=False) if ceo else 'Somut öneri '+code,[{'url':url,'title':'Örnek'} for url in ('https://example.com/official','https://example.com/other')] if search else [])
+                with patch.dict(main.os.environ,env),patch.object(main,'DB',return_value=db),patch.object(main,'ask',side_effect=answer) as ask,patch.object(main,'notify') as notify,patch.object(main,'render'):
+                    if state=='completed': main.live('2026-12-03')
+                    else:
+                        with self.assertRaisesRegex(RuntimeError,'CEO son kalite'): main.live('2026-12-03')
+                calls=ask.call_args_list
+                self.assertEqual(len(calls),count)
+                self.assertEqual([c.args[2] for c in calls if c.kwargs.get('search')],['CIO','CBO']+(['CIO'] if count==17 else []))
+                self.assertEqual(sum(bool(c.kwargs.get('review')) for c in calls),len(verdicts))
+                self.assertIn('[T2]',calls[12].args[4])
+                args=notify.call_args.args
+                self.assertEqual(args[3],state)
+                self.assertEqual(len(args[2]),count)
+                self.assertEqual(args[1]['quality_review']['passed'],state=='completed')
+                self.assertTrue(all(t['requires_approval'] for t in args[1]['tasks']))
+                self.assertEqual(any(c.args[0]=='ynkp_tasks' for c in db.call.call_args_list),state=='completed')
+
+    def test_review_gate_rejects_low_score_and_missing_evidence(self):
+        r={'approved':True,'scores':{k:90 for k in ('evidence','actionability','impact','originality','readiness')},'reason':'test','corrections':[],'research_focus':''}
+        self.assertTrue(main.assess_review(json.dumps(r),[])['passed'])
+        self.assertFalse(main.assess_review(json.dumps(r),['Kaynak yok'])['passed'])
+        r['scores']['evidence']=74
+        self.assertFalse(main.assess_review(json.dumps(r),[])['passed'])
+        r['scores']['evidence']=101
+        self.assertFalse(main.assess_review(json.dumps(r),[])['passed'])
+
+    def test_unapproved_notification_only(self):
+        with patch.dict(main.os.environ,{'TELEGRAM_BOT_TOKEN':'test','TELEGRAM_CHAT_ID':'1'}),patch.object(main,'request') as req,patch.object(main.er,'telegram_document') as doc:
+            main.notify('2026-12-03',{'decisions':['SECRET_DRAFT'],'quality_review':{'passed':False,'reason':'Yetersiz'}},[],'needs_review')
+            self.assertEqual(req.call_count,1)
+            self.assertIn('ONAYLANMADI',req.call_args.args[2]['text'])
+            self.assertNotIn('SECRET_DRAFT',req.call_args.args[2]['text'])
+            doc.assert_not_called()
 
     def test_social_source_validation_and_visual_report(self):
         er=main.er
