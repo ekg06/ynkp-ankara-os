@@ -1,5 +1,8 @@
 name: YNKP AI Yonetim Kurulu
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/board.yml']
   workflow_dispatch:
     inputs:
       mode:
@@ -31,6 +34,7 @@ on:
         required: false
   schedule:
     - cron: '17 14 * * *'
+    - cron: '37 17 * * *'
 permissions:
   contents: read
 concurrency:
@@ -38,6 +42,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   board:
+    if: ${{ github.event_name != 'push' || github.event.head_commit.message == 'YNKP 2026-12-03: tek seferlik kurtarma ve yedek zamanlama' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -59,11 +64,29 @@ jobs:
         with:
           python-version: '3.12'
       - name: Test
+        id: tests
         run: python -m unittest -v
       - name: Board meeting
-        run: python main.py --mode "$MODE"
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$(TZ=Europe/Istanbul date +%F)" != 2026-12-03 ]; then
+            echo 'One-time recovery expired; no paid work.'
+            exit 0
+          fi
+          python main.py --mode "$MODE"
+      - name: Test failure notice
+        if: ${{ failure() && steps.tests.outcome == 'failure' && env.MODE == 'live' }}
+        run: |
+          python - <<'PY'
+          import os, json, urllib.request
+          token=os.getenv('TELEGRAM_BOT_TOKEN'); chat=os.getenv('TELEGRAM_CHAT_ID')
+          if token and chat:
+              try:
+                  req=urllib.request.Request('https://api.telegram.org/bot'+token+'/sendMessage',data=json.dumps({'chat_id':chat,'text':'YNKP: Yazılım testleri başarısız; ücretli toplantı başlatılmadı.'}).encode(),headers={'Content-Type':'application/json'})
+                  with urllib.request.urlopen(req,timeout=20): pass
+              except Exception: print('Telegram test hata bildirimi gönderilemedi.')
+          PY
       - name: Private report
-        if: always()
+        if: ${{ always() && (github.event.repository.private == true || env.MODE == 'demo') }}
         uses: actions/upload-artifact@v4
         with:
           name: ynkp-report
