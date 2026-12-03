@@ -89,13 +89,33 @@ class Tests(unittest.TestCase):
         r['scores']['evidence']=101
         self.assertFalse(main.assess_review(json.dumps(r),[])['passed'])
 
-    def test_unapproved_notification_only(self):
-        with patch.dict(main.os.environ,{'TELEGRAM_BOT_TOKEN':'test','TELEGRAM_CHAT_ID':'1'}),patch.object(main,'request') as req,patch.object(main.er,'telegram_document') as doc:
-            main.notify('2026-12-03',{'decisions':['SECRET_DRAFT'],'quality_review':{'passed':False,'reason':'Yetersiz'}},[],'needs_review')
+    def test_unapproved_notification_and_document(self):
+        with patch.dict(main.os.environ,{'TELEGRAM_BOT_TOKEN':'test','TELEGRAM_CHAT_ID':'1'}),patch.object(main,'request',return_value={'ok':True}) as req,patch.object(main,'send_report_document') as doc:
+            main.notify('2026-12-03',{'decisions':['SECRET_DRAFT'],'quality_review':{'passed':False,'reason':'Yetersiz','average':72}},[],'needs_review')
             self.assertEqual(req.call_count,1)
             self.assertIn('ONAYLANMADI',req.call_args.args[2]['text'])
             self.assertNotIn('SECRET_DRAFT',req.call_args.args[2]['text'])
-            doc.assert_not_called()
+            doc.assert_called_once_with('test','1')
+
+    def test_resend_uses_saved_data_without_model(self):
+        db=Mock()
+        def call(path,*args):
+            if path.startswith('ynkp_meetings?'): return [{'id':'saved','status':'needs_review','brief':{'summary':'Kayıtlı'}}]
+            if path.startswith('ynkp_messages?'): return []
+            if path.startswith('ynkp_notes?'): return []
+            return None
+        db.call.side_effect=call
+        with patch.object(main,'ask',side_effect=AssertionError('paid call forbidden')),patch.object(main,'render') as render,patch.object(main,'notify') as notice:
+            main.resend('2026-12-03',db)
+            render.assert_called_once_with('2026-12-03',[],{'summary':'Kayıtlı'},'needs_review',False)
+            notice.assert_called_once_with('2026-12-03',{'summary':'Kayıtlı'},[],'needs_review')
+        self.assertTrue(any(c.args==('ynkp_notes','POST',{'body':'YNKP_DELIVERED_V2:2026-12-03'}) for c in db.call.call_args_list))
+
+    def test_delivery_marker_requires_success(self):
+        db=Mock()
+        with patch.object(main,'notify',side_effect=RuntimeError('delivery failure')):
+            with self.assertRaises(RuntimeError): main.deliver(db,'2026-12-03',{},[],'failed')
+        db.call.assert_not_called()
 
     def test_social_source_validation_and_visual_report(self):
         er=main.er
