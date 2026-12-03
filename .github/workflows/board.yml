@@ -42,7 +42,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   board:
-    if: ${{ github.event_name != 'push' || github.event.head_commit.message == 'YNKP 2026-12-03: tek seferlik kurtarma ve yedek zamanlama' }}
+    if: >-
+      ${{ github.event_name != 'push' || github.event.head_commit.message == 'YNKP 2026-12-03: tek seferlik kurtarma ve yedek zamanlama' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
