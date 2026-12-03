@@ -64,7 +64,7 @@ def parse_feedback(rows):
     return list(latest.values())
 def load(db):
     rows=db.call('ynkp_notes?select=body&order=created_at.desc,id.desc&limit=500') or []
-    return parse_feedback(rows),[r.get('body','')[:500] for r in rows if isinstance(r.get('body'),str) and not r['body'].startswith((PREFIX,'YNKP_PREVIEW_ATTEMPT_V1:','YNKP_PREVIEW_RECOVERY_V1:'))][:5]
+    return parse_feedback(rows),[r.get('body','')[:500] for r in rows if isinstance(r.get('body'),str) and not r['body'].startswith((PREFIX,'YNKP_PREVIEW_ATTEMPT_V1:','YNKP_PREVIEW_RECOVERY_V1:','YNKP_DELIVERED_V2:'))][:5]
 def models(feedback):
     sets=[]
     for field,labels in [('decision',CHOICES),('outcome',OUTCOMES)]:
