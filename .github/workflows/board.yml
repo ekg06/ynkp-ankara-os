@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'demo, live, preview, preview_retry veya feedback'
+        description: 'demo, live, preview, preview_retry, resend veya feedback'
         type: choice
-        options: [demo, live, preview, preview_retry, feedback]
+        options: [demo, live, preview, preview_retry, resend, feedback]
         default: demo
       feedback_day:
         description: 'Feedback: rapor tarihi (YYYY-MM-DD)'
@@ -43,7 +43,7 @@ concurrency:
 jobs:
   board:
     if: >-
-      ${{ github.event_name != 'push' || github.event.head_commit.message == 'YNKP 2026-12-03: tek seferlik kurtarma ve yedek zamanlama' }}
+      ${{ github.event_name != 'push' || github.event.head_commit.message == 'YNKP 2026-12-03: kayitli raporu ucretsiz gonder' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -73,9 +73,15 @@ jobs:
             echo 'One-time recovery expired; no paid work.'
             exit 0
           fi
-          python main.py --mode "$MODE"
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            python main.py --mode resend
+          elif [ "$MODE" = live ] && [ "$LIVE_ENABLED" != true ]; then
+            python main.py --mode resend
+          else
+            python main.py --mode "$MODE"
+          fi
       - name: Test failure notice
-        if: ${{ failure() && steps.tests.outcome == 'failure' && env.MODE == 'live' }}
+        if: ${{ failure() && steps.tests.outcome == 'failure' && (env.MODE == 'live' || env.MODE == 'resend') }}
         run: |
           python - <<'PY'
           import os, json, urllib.request
