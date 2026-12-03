@@ -154,6 +154,7 @@ def render(day, messages, brief, status, demo):
     out=ROOT/'output'; out.mkdir(exist_ok=True)
     data={'date':day,'demo':demo,'status':status,'messages':messages,'brief':brief}
     (out/'report.json').write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding='utf-8')
+    (out/'ynkp-icra-raporu.pdf').unlink(missing_ok=True)
     page=er.render_report(day,messages,brief,status,demo,out,quality_issues(brief))
     if os.getenv('GITHUB_ACTIONS')=='true' and not os.getenv('YNKP_TEST_MODE'):
         er.make_pdf(page)
@@ -193,18 +194,42 @@ def executive_sections(brief):
             sections.append(title+'\n'+'\n'.join('• '+(x.get('topic') or x.get('name',''))+' | '+x.get('date','')+' | '+(x.get('action') or x.get('next_step',''))+' | '+(x.get('source_url') or 'Teyit gerekli') for x in brief[key]))
     return sections
 
+def send_report_document(token,chat):
+    out=ROOT/'output'
+    for path in (out/'ynkp-icra-raporu.pdf',out/'dashboard.html'):
+        if not path.is_file(): continue
+        try:
+            er.telegram_document(token,chat,path)
+            print('Telegram belge kabul edildi: '+path.suffix)
+            return
+        except RuntimeError:
+            print('Telegram belge gönderilemedi: '+path.suffix)
+    raise RuntimeError('Telegram rapor belgesi teslim edilemedi.')
+
 def notify(day,brief,msgs=(),status='completed'):
     token=os.getenv('TELEGRAM_BOT_TOKEN'); chat=os.getenv('TELEGRAM_CHAT_ID')
     if not token or not chat:
-        print('Telegram ayarlı değil; rapor GitHub artifact ve Supabase içinde.'); return
+        raise RuntimeError('Telegram bot veya sohbet ayarı eksik.')
     def send_html(text):
-        request('https://api.telegram.org/bot'+token+'/sendMessage','POST',{'chat_id':chat,'text':text,'parse_mode':'HTML','link_preview_options':{'is_disabled':True}})
+        result=request('https://api.telegram.org/bot'+token+'/sendMessage','POST',{'chat_id':chat,'text':text,'parse_mode':'HTML','link_preview_options':{'is_disabled':True}})
+        if not isinstance(result,dict) or result.get('ok') is not True: raise RuntimeError('Telegram mesajı kabul edilmedi.')
+        print('Telegram özet mesajı kabul edildi.')
     esc=html.escape
     gate=brief.get('quality_review',{})
     if status!='completed' or gate.get('passed') is not True:
         reason=gate.get('reason') or 'İcra dosyası son kalite onayını alamadı veya servis sınırına ulaşıldı.'
         if status=='budget_stop': reason='Bütçe sınırı nedeniyle son onay tamamlanamadı. '+reason
-        send_html('🟠 <b>YNKP | RAPOR ONAYLANMADI</b>\n'+esc(day)+'\n\n'+esc(reason[:650])+'\n\nTaslaklar ve tutanak özel sistemde saklandı. Yetersiz öneriler karar olarak gönderilmedi.')
+        score=gate.get('average')
+        level='ÇEKİNCELİ TASLAK' if isinstance(score,(int,float)) and score>=70 else 'KISMİ / YETERSİZ RAPOR'
+        summary='🟠 <b>YNKP | RAPOR ONAYLANMADI</b>\n'+esc(day+' · '+level+' · '+str(score if score is not None else '-')+'/100')+'\n\n'+esc(str(reason)[:650])
+        if gate.get('corrections'):
+            summary+='\n\n<b>İyileştirme gerekenler</b>\n'+'\n'.join('• '+esc(str(v)[:220]) for v in gate['corrections'][:4])
+        top=[o for o in brief.get('opportunities',[]) if o.get('source_url')][:3]
+        if top:
+            summary+='\n\n<b>Kaynak bağlantılı adaylar (ek teyit gerekli)</b>\n'+'\n'.join('• '+esc(str(o.get('name',''))[:120])+' — '+esc(str(o.get('source_url',''))[:250]) for o in top)
+        summary+='\n\nEkteki rapor iç taslaktır. Hiçbir öneri CEO onaylı karar değildir; dış iletişim veya harcama yapılmadı.'
+        send_html(summary)
+        send_report_document(token,chat)
         return
     state={'completed':'Tamamlandı','needs_review':'İnceleme gerekli','failed':'Kısmi / hata','budget_stop':'Bütçe nedeniyle kısmi'}.get(status,status)
     summary='📍 <b>YNKP ANKARA | CEO ONAYLI '+('CANLI ÖNİZLEME' if brief.get('preview') else 'İCRA BRİFİNGİ')+'</b>\n'+esc(day+' · '+state+' · İç kalite '+str(gate.get('average','-'))+'/100')+'\n\n'+esc(brief.get('summary','Toplantı tamamlanmadı.')[:600])
@@ -230,14 +255,38 @@ def notify(day,brief,msgs=(),status='completed'):
         text='✉️ İŞ BİRLİĞİ TASLAĞI — '+p['institution']+'\nKanal: '+p['channel']+'\nKaynak: '+(p['source_url'] or 'Teyit gerekli')+'\nKonu: '+p['subject']+'\n\n'+p['body']
         for i in range(0,len(text),3500):
             request('https://api.telegram.org/bot'+token+'/sendMessage','POST',{'chat_id':chat,'text':text[i:i+3500],'link_preview_options':{'is_disabled':True}})
-    out=ROOT/'output'; pdf=out/'ynkp-icra-raporu.pdf'; page=out/'dashboard.html'
-    try:
-        if pdf.is_file(): er.telegram_document(token,chat,pdf)
-        elif page.is_file(): er.telegram_document(token,chat,page)
-        else: print('Görsel rapor henüz mevcut değil.')
-    except RuntimeError:
-        print('Telegram belge gönderimi başarısız; GitHub artifact korunuyor.')
-        send_html('Görsel belge gönderilemedi. GitHub Actions → son çalışma → ynkp-report bölümünden raporu açabilirsin.')
+    send_report_document(token,chat)
+
+def delivery_marker(day):
+    return 'YNKP_DELIVERED_V2:'+day
+
+def delivered(db,day):
+    return bool(db.call('ynkp_notes?select=id&body=eq.'+urllib.parse.quote(delivery_marker(day),safe='')+'&limit=1'))
+
+def deliver(db,day,brief,msgs,status,preview=False):
+    notify(day,brief,msgs,status)
+    if not preview:
+        db.call('ynkp_notes','POST',{'body':delivery_marker(day)})
+
+def resend(day,db=None,force=False):
+    # Database-only recovery: no model calls, no spending, no task changes.
+    db=db or DB()
+    if not force and delivered(db,day):
+        print('Bugünkü rapor Telegram tarafından kabul edilmiş; tekrar gönderilmedi.')
+        return
+    rows=db.call('ynkp_meetings?select=id,status,brief&day=eq.'+day) or []
+    if not rows:
+        print('Bugün kayıtlı toplantı yok.')
+        brief={'summary':'Bugünkü toplantı kaydı bulunamadı; araştırma yapılmış gibi gösterilmiyor.'}
+        render(day,[],brief,'failed',False)
+        notify(day,brief,[],'failed')
+        return
+    row=rows[0]; brief=row.get('brief') or {}; status=row.get('status') or 'failed'
+    msgs=db.call('ynkp_messages?select=agent,body,sources&meeting_id=eq.'+row['id']+'&order=id.asc') or []
+    render(day,msgs,brief,status,False)
+    deliver(db,day,brief,msgs,status)
+    print('Kayıtlı rapor yeniden gönderildi; ücretli API çağrısı yapılmadı.')
+
 
 def demo(day):
     msgs=[]
@@ -354,7 +403,9 @@ def live(day,preview=False,recovery=False):
         db.call('ynkp_notes','POST',{'body':marker})
     else:
         if existing:
-            print('Bugün için toplantı kaydı zaten var. Tekrar ücretli çağrı yapılmadı.'); return
+            print('Bugün için toplantı kaydı zaten var. Tekrar ücretli çağrı yapılmadı.')
+            resend(day,db)
+            return
         db.call('ynkp_meetings','POST',{'id':mid,'day':day})
     try:
         history=db.call('ynkp_meetings?select=day,brief&status=eq.completed&order=day.desc&limit=60') or []
@@ -436,18 +487,20 @@ def live(day,preview=False,recovery=False):
         render(day,msgs,brief,status,False)
         if status in ('failed','budget_stop'):
             try:
-                notify(day,brief,msgs,status)
+                deliver(db,day,brief,msgs,status,preview)
             except Exception:
                 print('Kısmi Telegram bildirimi başarısız; kayıt ve artifact kontrol edilmeli.')
-    notify(day,brief,msgs,status)
+    deliver(db,day,brief,msgs,status,preview)
     print('Toplantı raporu hazır. Durum: '+status)
     if status=='needs_review': raise RuntimeError('CEO son kalite onayı vermedi; taslaklar saklandı.')
 
 if __name__=='__main__':
-    parser=argparse.ArgumentParser(); parser.add_argument('--mode',choices=['demo','live','feedback','preview','preview_retry'],default='demo'); a=parser.parse_args()
+    parser=argparse.ArgumentParser(); parser.add_argument('--mode',choices=['demo','live','feedback','preview','preview_retry','resend'],default='demo'); a=parser.parse_args()
     if a.mode=='feedback':
         ml.record_feedback(DB(),os.environ['FEEDBACK_DAY'],os.environ['FEEDBACK_ID'].strip(),os.getenv('FEEDBACK_DECISION','none'),os.getenv('FEEDBACK_OUTCOME','none'),os.getenv('FEEDBACK_NOTE',''))
         print('Başkan geri bildirimi kaydedildi; ücretli API çağrısı yapılmadı.')
+    elif a.mode=='resend':
+        resend(dt.datetime.now(TZ).date().isoformat(),force=True)
     elif a.mode in ('preview','preview_retry'):
         live(dt.datetime.now(TZ).date().isoformat(),preview=True,recovery=a.mode=='preview_retry')
     else:
